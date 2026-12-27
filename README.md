@@ -15,9 +15,9 @@ It covers:
 Mac, Linux, WSL or Git Bash:
 
 ```bash
-git clone https://github.com/hassan402-paymentrequired/team-standards.git
+git clone https://github.com/hassan402-paymentrequired/code-structure-standard.git
 mkdir -p ~/.claude/skills
-cp -r team-standards/skills/team-standards ~/.claude/skills/
+cp -r code-structure-standard/skills/team-standards ~/.claude/skills/
 ```
 
 ### Claude Code: one project, shared with the team
@@ -26,7 +26,7 @@ Clone this repo as above. Then, from the root of your project, copy the skill in
 
 ```bash
 mkdir -p .claude/skills
-cp -r ../team-standards/skills/team-standards .claude/skills/
+cp -r ../code-structure-standard/skills/team-standards .claude/skills/
 git add .claude/skills/team-standards
 git commit -m "Add team standards skill"
 ```
