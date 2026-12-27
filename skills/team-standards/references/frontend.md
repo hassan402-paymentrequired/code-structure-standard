@@ -49,118 +49,33 @@ The hook exposes only what the page needs:
 
 Always return the error, and always show it on the page. Never swallow it.
 
-### Example: a page that follows the standard
+### What a page looks like
 
-This is the target for every page. It calls hooks, derives display data through utilities, and lays out components. Each component receives its own `loading` and `error`.
+From top to bottom, a page:
+
+1. Has a short comment saying what it shows and in what order
+2. Calls its hooks
+3. Derives display data with named utilities, if it needs any
+4. Returns the layout, made of components
 
 ```tsx
-import { useMemo } from "react";
-import { CustomerGrowthChart, CustomerStats, CustomersTable, CustomerTierChart } from "@/components/customer";
-import { Header, PeriodFilter, RecentWalletsList, Tabs } from "@/components/general";
-import { useCustomers } from "@/hooks/useCustomers";
-import { usePeriodFilter } from "@/hooks/usePeriodFilter";
-import { useWalletList } from "@/hooks/useWalletList";
-import { buildCustomerMetrics } from "@/utility/customerReports";
-import { buildGrowthSeries } from "@/utility/monthlyGrowth";
-import { ALL_TIME_PERIOD, PERIODS_WITH_ALL_TIME } from "@/utility/periodFilter";
+/* Orders page: layout only. Stats, then the orders table. */
+export default function OrdersPage() {
+  const { orders, loading, error, refetch } = useOrders();
+  const metrics = useMemo(() => buildOrderMetrics(orders), [orders]);
 
-const RECENT_WALLET_LIMIT = 10;
-
-/*
-|--------------------------------------------------------------
-| Customers Page: layout and composition only.
-| Stats → growth (70%) + tier/wallet donut (30%) →
-| tabs: customers | recent wallets.
-|--------------------------------------------------------------
-*/
-export default function CustomersPage() {
-    const period = usePeriodFilter(ALL_TIME_PERIOD);
-    const { customers, pagination, loading, error, refetch } = useCustomers(period.range);
-    const wallets = useWalletList();
-    const metrics = useMemo(() => buildCustomerMetrics(customers), [customers]);
-    const growth = useMemo(() => buildGrowthSeries(customers, wallets.wallets), [customers, wallets.wallets]);
-
-    return (
-        <div className="min-h-screen bg-[#F7F9FB]">
-            <Header />
-            <main className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8">
-                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h1 className="text-xl font-semibold text-gray-900">Customers</h1>
-                        <p className="mt-1 text-sm text-gray-500">Customer profiles associated with your business.</p>
-                    </div>
-                    <PeriodFilter filter={period} periods={PERIODS_WITH_ALL_TIME} />
-                </div>
-
-                <CustomerStats metrics={metrics} loading={loading} error={error} />
-
-                <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-10">
-                    <div className="lg:col-span-7">
-                        <CustomerGrowthChart
-                            data={growth}
-                            loading={loading || wallets.loading}
-                            error={error ?? wallets.error}
-                        />
-                    </div>
-                    <div className="lg:col-span-3">
-                        <CustomerTierChart
-                            customers={customers}
-                            loading={loading}
-                            error={error}
-                            wallets={{
-                                distribution: wallets.typeDistribution,
-                                total: wallets.wallets.length,
-                                loading: wallets.loading,
-                                error: wallets.error,
-                            }}
-                        />
-                    </div>
-                </div>
-
-                <div className="mt-6">
-                    <Tabs
-                        label="Customer tables"
-                        tabs={[
-                            {
-                                id: "customers",
-                                label: "Customers",
-                                content: (
-                                    <CustomersTable
-                                        customers={customers}
-                                        pagination={pagination}
-                                        loading={loading}
-                                        error={error}
-                                        onRetry={() => void refetch()}
-                                    />
-                                ),
-                            },
-                            {
-                                id: "recent-wallets",
-                                label: "Recent Wallets",
-                                content: (
-                                    <RecentWalletsList
-                                        wallets={wallets.wallets.slice(0, RECENT_WALLET_LIMIT)}
-                                        loading={wallets.loading}
-                                        error={wallets.error}
-                                        onRetry={() => void wallets.refetch()}
-                                    />
-                                ),
-                            },
-                        ]}
-                    />
-                </div>
-            </main>
-        </div>
-    );
+  return (
+    <PageLayout title="Orders">
+      <OrderStats metrics={metrics} loading={loading} error={error} />
+      <OrdersTable orders={orders} loading={loading} error={error} onRetry={() => void refetch()} />
+    </PageLayout>
+  );
 }
 ```
 
-What to copy from it:
-
-- Components used only by customers come from the customer folder. `Header`, `PeriodFilter`, `Tabs` and `RecentWalletsList` are used by other pages too, so they come from `general`.
+- Give each component its own `loading` and `error`, so one failed request does not blank the whole page.
 - Passing `() => void refetch()` as `onRetry` is fine. A handler with its own logic belongs in the hook.
-- Fixed values such as `RECENT_WALLET_LIMIT` are named constants.
-- The comment at the top says what the page shows and in what order.
+- Name fixed values as constants, such as `RECENT_ORDER_LIMIT`.
 
 If a hook grows large, split it into smaller hooks by responsibility. Moving a mess from the page into one file does not fix it.
 
