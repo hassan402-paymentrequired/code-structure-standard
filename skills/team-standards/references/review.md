@@ -19,6 +19,9 @@ Read the surrounding code before judging; a line can look wrong alone and be rig
 - **Hooks:** loading and error are returned and shown
 - **Services:** API calls are not made directly in pages or components
 - **Data fetching:** server data goes through `queries/` and `mutations/`, each query's `staleTime` fits how urgent the data is, and mutations invalidate what they change
+- **Errors:** no swallowed errors, no raw server messages, and each failure is shown once in the right place
+- **Money:** no double submit, automatic retry or early balance change; a timeout is treated as unknown, not failed
+- **Types and forms:** no `any` or repeated API types; forms use one setup and show errors on the fields
 - **Comments:** clear to someone who did not write the code, and still true
 - **Tests:** cases are outlined, including edge cases
 - **Pending decisions:** no unapproved library or pattern was rolled out
@@ -42,7 +45,7 @@ Approve / Approve with changes / Needs changes, with one sentence why
 - anything the rules do not settle
 ```
 
-Omit empty sections. Put bugs and broken rules under Must fix, and smaller improvements under Should fix. Group repeated problems into one finding with all the locations. If the code is clean, say so briefly instead of searching for something to report.
+Omit empty sections. Put bugs and broken rules under Must fix, with money problems first, and smaller improvements under Should fix. Group repeated problems into one finding with all the locations. If the code is clean, say so briefly instead of searching for something to report.
 
 ## 5. Fixing
 

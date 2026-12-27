@@ -1,6 +1,6 @@
 ---
 name: team-standards
-description: Our team's coding standards for every project. Use when writing, refactoring or placing frontend code (pages, components, hooks, services, data fetching), when writing comments, docs or tests in any stack, and when reviewing a PR, diff, file or codebase against our guidelines, even if standards are not mentioned.
+description: Our team's coding standards for every project. Use when writing, refactoring or placing frontend code (pages, components, hooks, services, data fetching, forms, types, error handling, payments and transfers), when writing comments, docs or tests in any stack, and when reviewing a PR, diff, file or codebase against our guidelines, even if standards are not mentioned.
 ---
 
 # Team standards

@@ -4,7 +4,7 @@ A Claude skill with our coding standards. Claude uses it to write, document and 
 
 It covers:
 
-- **Frontend:** where components, pages, hooks and services go
+- **Frontend:** where components, pages, hooks and services go, plus data fetching, errors, money, types and forms
 - **Docs and tests:** clear comments, the `docs/` folder and test outlines
 - **Review:** checking code against these rules
 

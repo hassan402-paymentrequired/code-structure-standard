@@ -148,6 +148,92 @@ After a successful change, invalidate every query that the change affects, inclu
 
 New code follows this rule. Move old hand-written fetching over when you are already changing that code or when asked, one feature at a time.
 
+## Error handling
+
+Every failure must reach the user as a clear message with a next step. Never leave an empty `catch`, and never only `console.log` an error.
+
+### One error shape
+
+Convert every failure to one shape in the API client, so hooks and components never deal with raw responses:
+
+```ts
+type AppError = {
+  message: string;                       // safe to show to the user
+  status?: number;                       // missing when there was no response
+  fieldErrors?: Record<string, string>;  // form field name -> message
+};
+```
+
+Map the project's real API error format to this in one function. Check an actual error response first; do not guess the format.
+
+### Where to show it
+
+| What failed | Show |
+|---|---|
+| Loading one section | A message with a retry button in that section; the rest of the page keeps working |
+| Refreshing data already on screen | Keep the old data and say it could not be updated |
+| Loading what the whole page depends on | Full error state with retry |
+| A form field | Under that field |
+| A form submission | At the top of the form; keep what the user typed |
+| An action outside a form, such as a delete button | Toast |
+| A crash while rendering | Error boundary around the page |
+
+Show each error once, not as both a toast and an inline message. An empty list is not an error; give it its own empty state.
+
+### By status
+
+- **401:** handle once in the API client: clear the session and send the user to login. A 401 from the login request itself means wrong details, so show that on the form.
+- **403:** say they do not have access. Do not log them out.
+- **422 or 400 with field errors:** show them on the fields.
+- **5xx or no response:** say something went wrong or the connection failed, and offer a retry. Never show raw server messages or stack traces.
+
+TanStack Query retries failed queries 3 times by default. Turn that off for 4xx errors, because repeating the same request will not fix them.
+
+## Money
+
+These rules apply to transfers, payments, withdrawals and anything else that moves money. A mistake here costs a user real money, so follow them even in quick work.
+
+### Sending
+
+- Show a confirm step with the amount, fee and recipient before sending.
+- Disable the button while the request is sending.
+- Never retry automatically. Leave `retry` off on the mutation, and exclude these requests from any retry in the API client.
+- Set `networkMode: "always"` on the mutation. By default, TanStack Query pauses a mutation while offline and sends it when the connection returns, which could send money after the user has given up.
+- If the backend supports idempotency keys, create one when the user confirms and reuse it for every attempt at that same transfer. Use a new key only for a new transfer. If the backend does not support them, tell the user, because the frontend alone cannot fully prevent duplicates.
+
+### After sending
+
+- **A timeout or lost connection is not a failure.** The money may have moved. Say the transfer is being confirmed, then check its status. Do not say it failed or invite the user to send again.
+- Do not change the balance on screen before the server confirms it.
+- Invalidate the balance and transactions in `onSettled`, not only `onSuccess`, because the result can be unknown.
+
+### Amounts
+
+- Know whether the API uses naira or kobo, and convert in one place only. Put the unit in the name, such as `amountInKobo`.
+- Calculate in whole kobo, not decimals, because `0.1 + 0.2` is not exactly `0.3` in JavaScript.
+- Fees, totals and limits come from the backend. The frontend may show an estimate, but the backend decides.
+- Format every amount with one shared function, such as `formatNaira`. Do not write `₦` or `toFixed` in components.
+- Never log PINs, card details or full account numbers.
+
+## Types
+
+- Do not use `any`. If the type is truly unknown, use `unknown` and check it before use.
+- Keep API request and response types in one place, where the project already keeps types. Services use them, and everything else gets its types from there. Do not redefine the same type in a component.
+- Match types to the real API response, including fields that can be `null`.
+- Do not use `as` or `!` to silence an error. Fix the type or handle the missing case.
+- Use a union for fixed values: `"pending" | "successful" | "failed"`, not `string`.
+
+## Forms
+
+Build every form the same way, with the form and validation libraries the project already uses. Do not add a second one. If the project has none, ask before choosing.
+
+- Write the validation rules once, in a schema, and get the form's type from the schema.
+- Form state lives in the form component or its hook. The page only renders the form.
+- Validate on submit first, then update a field's error as the user corrects it.
+- Every input has a label, and its error appears under it in plain words: "Enter a 10-digit account number", not "Invalid input".
+- Disable the submit button while sending, and show that it is working.
+- Show backend field errors on the matching fields. Frontend validation helps the user; it does not replace backend validation.
+
 ## Pending decision: do not roll out yet
 
 **Replacing Redux Toolkit** with a lighter state library was proposed but not approved. It needs a trial on one feature, then review, then documentation. Until then, keep Redux for shared client state, such as UI state. Server data belongs in TanStack Query.
@@ -164,4 +250,8 @@ For comments, documentation or tests, also read `docs-and-tests.md` in this fold
 - No duplicate of an existing component
 - Server data uses a query or mutation hook, and every query sets its `staleTime`
 - Each mutation invalidates the queries it affects
+- Every failure shows a clear message in the right place, once
+- Anything that moves money follows every rule in the Money section
+- No `any`, and no repeated API types
+- Forms use the project's one form setup, with errors under the fields
 - No unapproved library was added
