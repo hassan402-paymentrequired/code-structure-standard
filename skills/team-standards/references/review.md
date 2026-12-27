@@ -18,6 +18,7 @@ Read the surrounding code before judging; a line can look wrong alone and be rig
 - **Pages:** at most 150 lines, layout only, logic in the hook
 - **Hooks:** loading and error are returned and shown
 - **Services:** API calls are not made directly in pages or components
+- **Data fetching:** server data goes through `queries/` and `mutations/`, each query's `staleTime` fits how urgent the data is, and mutations invalidate what they change
 - **Comments:** clear to someone who did not write the code, and still true
 - **Tests:** cases are outlined, including edge cases
 - **Pending decisions:** no unapproved library or pattern was rolled out

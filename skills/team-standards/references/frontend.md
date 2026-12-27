@@ -81,16 +81,76 @@ If a hook grows large, split it into smaller hooks by responsibility. Moving a m
 
 ## Services
 
-Keep the `services` layer. API calls go in services, hooks call services, and pages call hooks. Do not replace services with a `features` structure.
+Keep the `services` layer. A service function makes one API call and returns the data. It knows nothing about React or caching. Do not replace services with a `features` structure.
 
-## Pending decisions: do not roll out yet
+## Data fetching: TanStack Query
 
-These were proposed but not approved. Each needs a trial implementation on one feature, then review, then documentation, before use elsewhere.
+Use TanStack Query for all server data. Do not hand-write caching with local storage or Redux, and do not copy query results into Redux.
 
-- **TanStack Query** for fetching, caching and invalidation, replacing hand-written caching. The trial is the transactions page.
-- **Replacing Redux Toolkit slices** with a lighter state library.
+```
+services/     the API calls
+queries/      GET requests: one hook per request, calls a service
+mutations/    create, update, delete: one hook per action, calls a service
+```
 
-Until they are approved, follow the project's existing data and state approach. Use the new libraries only in a project that already uses them, or when the user says the work is the trial. Do not migrate existing code on your own initiative.
+The order is always: page → hook → query or mutation → service. If a page needs only the query and nothing else, it can call the query hook directly; do not add a wrapper that does nothing.
+
+### Queries
+
+```ts
+// queries/useCustomersQuery.ts
+export function useCustomersQuery(range: DateRange) {
+  return useQuery({
+    queryKey: customerKeys.list(range),
+    queryFn: () => customerService.getCustomers(range),
+    staleTime: STALE_TIME.normal,
+  });
+}
+```
+
+- Keep each feature's query keys in one place, such as `customerKeys`, so queries and mutations use the same keys.
+- Put everything that changes the result in the key: filters, page number, date range.
+
+### Cache time
+
+Set `staleTime` on every GET request, based on how urgent it is for the user to see fresh data. Ask: what goes wrong if this is a few minutes old?
+
+| Level | `staleTime` | Use for |
+|---|---|---|
+| `urgent` | 0 | Wallet balance, transaction status |
+| `normal` | 1 minute | Lists and dashboards: customers, transactions |
+| `slow` | 10 minutes | User profile, business settings |
+| `fixed` | 1 hour | Data that rarely changes: banks, countries |
+
+Define these once as `STALE_TIME` constants instead of writing numbers in each query. If you are unsure of the level, choose the fresher one.
+
+`staleTime: 0` refetches when the component mounts or the window regains focus. It does not poll. If the screen must update while the user watches, add `refetchInterval`.
+
+Unused data is removed from the cache after 5 minutes by default. For `slow` and `fixed` data, set `gcTime` to at least the `staleTime`, or it is fetched again too early.
+
+### Mutations
+
+```ts
+// mutations/useInviteCustomer.ts
+export function useInviteCustomer() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: customerService.inviteCustomer,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.all }),
+  });
+}
+```
+
+After a successful change, invalidate every query that the change affects, including other features. A transfer changes both the transactions and the wallet balance. Invalidation refreshes the data whatever its cache time.
+
+### Existing code
+
+New code follows this rule. Move old hand-written fetching over when you are already changing that code or when asked, one feature at a time.
+
+## Pending decision: do not roll out yet
+
+**Replacing Redux Toolkit** with a lighter state library was proposed but not approved. It needs a trial on one feature, then review, then documentation. Until then, keep Redux for shared client state, such as UI state. Server data belongs in TanStack Query.
 
 ## Comments
 
@@ -102,4 +162,6 @@ For comments, documentation or tests, also read `docs-and-tests.md` in this fold
 - Hook returns loading and error, and the page shows both
 - Each component is in the right feature folder or in `general`
 - No duplicate of an existing component
+- Server data uses a query or mutation hook, and every query sets its `staleTime`
+- Each mutation invalidates the queries it affects
 - No unapproved library was added
